@@ -19,8 +19,11 @@ internal static class JwtUtils
     private static readonly Dictionary<string, CachedKey> KeyCache = new();
     private static readonly object CacheLock = new();
 
+    // Clock-skew allowance applied to 'exp', kept small because id_tokens are short-lived.
+    private const long ExpirationLeewaySeconds = 30;
+
     /// <summary>
-    /// Validates a JWT signature and 'issued at' timestamp.
+    /// Validates a JWT signature, 'issued at' and expiration ('exp') timestamps.
     /// </summary>
     /// <param name="jwt">The JWT token.</param>
     /// <param name="apiDomain">The API domain the JWT was obtained from.</param>
@@ -70,14 +73,22 @@ internal static class JwtUtils
             if (!rsa.VerifyData(dataToVerify, signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1))
                 return null;
 
+            var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+
             // Validate 'iat' (issued at) - should not be in the future
             if (payload.TryGetValue("iat", out var iatElement))
             {
                 var iat = iatElement.GetInt64();
-                var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 if (iat > now + 300) // Allow 5 minutes clock skew
                     return null;
             }
+
+            // Validate 'exp' (expiration) - required, and must not be in the past
+            if (!payload.TryGetValue("exp", out var expElement) || expElement.ValueKind != JsonValueKind.Number)
+                return null;
+            var exp = expElement.GetInt64();
+            if (exp + ExpirationLeewaySeconds < now)
+                return null;
 
             // Convert payload to dictionary
             var claims = new Dictionary<string, object>();
