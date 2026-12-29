@@ -24,11 +24,13 @@ internal static class JwtUtils
 
     /// <summary>
     /// Validates a JWT signature, 'issued at' and expiration ('exp') timestamps.
+    /// When <paramref name="apiKey"/> is supplied, the 'iss' claim is also verified against it, if present.
     /// </summary>
     /// <param name="jwt">The JWT token.</param>
     /// <param name="apiDomain">The API domain the JWT was obtained from.</param>
+    /// <param name="apiKey">The API key of the site the token must have been issued for, or null to skip these checks.</param>
     /// <returns>A dictionary of claims if validation succeeds, null otherwise.</returns>
-    public static IDictionary<string, object>? ValidateSignature(string jwt, string apiDomain)
+    public static IDictionary<string, object>? ValidateSignature(string jwt, string apiDomain, string? apiKey = null)
     {
         try
         {
@@ -90,6 +92,10 @@ internal static class JwtUtils
             if (exp + ExpirationLeewaySeconds < now)
                 return null;
 
+            // Validate 'iss' (issuer) when present - it must identify the caller's site
+            if (apiKey != null && payload.TryGetValue("iss", out var issuer) && !IsIssuerForSite(issuer, apiKey))
+                return null;
+
             // Convert payload to dictionary
             var claims = new Dictionary<string, object>();
             foreach (var kvp in payload)
@@ -103,6 +109,19 @@ internal static class JwtUtils
         {
             return null;
         }
+    }
+
+    // The issuer is "https://<fidm host>/jwt/<apiKey>/". The host is not compared because it can differ by
+    // data center; the signature already proves Gigya issued the token, so only the site part is checked.
+    private static bool IsIssuerForSite(JsonElement issuer, string apiKey)
+    {
+        if (issuer.ValueKind != JsonValueKind.String)
+            return false;
+
+        if (!Uri.TryCreate(issuer.GetString(), UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+            return false;
+
+        return string.Equals(uri.AbsolutePath, $"/jwt/{apiKey}/", StringComparison.Ordinal);
     }
 
     private static byte[]? GetPublicKey(string apiDomain, string kid)
