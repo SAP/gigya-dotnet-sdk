@@ -249,14 +249,23 @@ public static class SigUtils
     #region JWT Validation
 
     /// <summary>
-    /// Validates a JWT signature and 'issued at' timestamp.
+    /// Validates a JWT signature, 'issued at' and expiration ('exp') timestamps.
+    /// A token without an 'exp' claim, or whose 'exp' is in the past, is rejected.
+    /// When <paramref name="apiKey"/> is supplied, the 'iss' claim is also verified against it,
+    /// if it is present in the token.
     /// </summary>
     /// <param name="jwt">The JWT token.</param>
-    /// <param name="apiDomain">The API domain the JWT was obtained from (e.g., "us1.gigya.com").</param>
+    /// <param name="apiDomain">The host the public keys are fetched from (e.g., "accounts.us1.gigya.com").</param>
+    /// <param name="apiKey">Optional. The API key of the site the token must have been issued for.
+    /// If omitted, the issuer is not checked.</param>
     /// <returns>A dictionary of claims if validation succeeds, null otherwise.</returns>
-    public static IDictionary<string, object>? ValidateSignature(string jwt, string apiDomain)
+    /// <exception cref="ArgumentException">Thrown if <paramref name="apiKey"/> is empty or whitespace.</exception>
+    public static IDictionary<string, object>? ValidateSignature(string jwt, string apiDomain, string? apiKey = null)
     {
-        return JwtUtils.ValidateSignature(jwt, apiDomain);
+        if (apiKey != null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(apiKey);
+
+        return JwtUtils.ValidateSignature(jwt, apiDomain, apiKey);
     }
 
     #endregion
