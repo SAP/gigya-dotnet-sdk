@@ -8,6 +8,16 @@ Modern .NET 9 SDK for SAP Customer Data Cloud (Gigya) API.
 
 The .NET SDK provides a C# interface for the SAP Customer Data Cloud (Gigya) API. This is a modern .NET 9 implementation that maintains full API compatibility with the legacy SDK while adopting modern .NET best practices.
 
+## What's New in 3.1.0
+
+Security hardening of JWT (`id_token`) validation in `SigUtils.ValidateSignature`:
+
+- **Expiration (`exp`) is now validated.** Tokens with no `exp` claim, or whose `exp` is in the past, are rejected (`null` is returned). A 30-second clock-skew allowance applies.
+- **Optional issuer (`iss`) check.** `ValidateSignature` accepts a new optional `apiKey` parameter. When it is supplied and the token has an `iss` claim, the issuer must be `https://<host>/jwt/<apiKey>/`. This makes sure the token was issued for your site. If `apiKey` is omitted, the issuer is not checked, as before. Passing an empty or whitespace `apiKey` throws `ArgumentException`.
+- **Documentation fix.** The `apiDomain` parameter is the host the public keys are fetched from, e.g. `accounts.us1.gigya.com`.
+
+See [Breaking Changes](#breaking-changes) for upgrade notes.
+
 ## Requirements
 
 - [.NET 9.0](https://dotnet.microsoft.com/download/dotnet/9.0) or later
@@ -106,6 +116,24 @@ request.SetParam("UID", "user-uid");
 GSResponse response = request.Send();
 ```
 
+### JWT Validation
+
+```csharp
+using Gigya.Socialize.SDK;
+
+// Validate an id_token (e.g. from accounts.getJWT) and verify it was issued for your site
+IDictionary<string, object>? claims = SigUtils.ValidateSignature(
+    idToken,
+    "accounts.us1.gigya.com",
+    "your-api-key"
+);
+
+if (claims == null)
+{
+    // Invalid signature, expired, missing 'exp', or issued for a different site
+}
+```
+
 ### Async Usage
 
 ```csharp
@@ -178,6 +206,13 @@ This SDK is a drop-in replacement for the legacy .NET SDK. The public API is ful
 4. **Modern Patterns**: Uses modern .NET patterns internally
 
 ### Breaking Changes
+
+**3.1.0**
+
+- `SigUtils.ValidateSignature` now rejects JWTs that have no `exp` claim or are expired. Tokens issued by SAP Customer Data Cloud always contain `exp`, so valid tokens are not affected.
+- `SigUtils.ValidateSignature(string, string)` became `SigUtils.ValidateSignature(string, string, string? apiKey = null)`. Existing source code compiles unchanged, but assemblies compiled against 3.0.0 must be recompiled against 3.1.0.
+
+**3.0.0**
 
 None. The public API is fully backward compatible.
 

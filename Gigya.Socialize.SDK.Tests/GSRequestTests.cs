@@ -176,7 +176,7 @@ public class GSRequestTests
     [Fact]
     public void Version_ReturnsVersionString()
     {
-        Assert.Equal("3.0.0", GSRequest.Version);
+        Assert.Equal("3.1.0", GSRequest.Version);
     }
 
     [Fact]

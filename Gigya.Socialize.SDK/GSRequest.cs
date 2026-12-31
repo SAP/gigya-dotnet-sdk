@@ -24,7 +24,7 @@ public class GSRequest
     /// <summary>
     /// SDK version string.
     /// </summary>
-    public const string Version = "3.0.0";
+    public const string Version = "3.1.0";
 
     #region Static Configuration
 
